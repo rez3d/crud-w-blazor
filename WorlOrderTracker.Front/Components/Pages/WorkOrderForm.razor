@@ -1,0 +1,144 @@
+﻿@page "/workorders/create"
+@page "/workorders/edit/{Id:int}"
+@inject IWorkOrderService WorkOrderService
+@inject IUserService UserService // ต้องใช้ UserService เพื่อดึงรายการผู้ใช้
+@inject NavigationManager NavManager
+
+<h3>@(Id == 0 ? "ออก" : "แก้ไข") ใบสั่งงาน</h3>
+
+<EditForm Model="@workOrder" OnValidSubmit="HandleValidSubmit">
+    <DataAnnotationsValidator />
+    <ValidationSummary />
+
+    <div class="mb-3">
+        <label>หัวข้อ:</label>
+        <InputText @bind-Value="workOrder.Title" class="form-control" />
+    </div>
+    <div class="mb-3">
+        <label>เนื้อหางาน (รองรับ HTML/Markdown):</label>
+        <InputTextArea @bind-Value="workOrder.Content" class="form-control" rows="5" />
+    </div>
+
+    <div class="mb-3">
+        <label>สถานะ:</label>
+        <InputSelect @bind-Value="workOrder.Status" class="form-select">
+            <option value="New">ใหม่ (New)</option>
+            <option value="In Progress">กำลังดำเนินการ (In Progress)</option>
+            <option value="Awaiting Review">รอการตรวจสอบ</option>
+            <option value="Completed">เสร็จสิ้น (Completed)</option>
+        </InputSelect>
+    </div>
+
+    <div class="mb-3">
+        <label>ผู้สร้างงาน:</label>
+        <InputSelect @bind-Value="workOrder.CreatedByUserId" class="form-select">
+            <option value="0">--- เลือกผู้สร้าง ---</option>
+            @if (availableUsers != null)
+            {
+                @foreach (var user in availableUsers)
+                {
+                    <option value="@user.Id">@user.FirstName @user.LastName (@user.Email)</option>
+                }
+            }
+        </InputSelect>
+    </div>
+
+    <div class="mb-3">
+        <label>มอบหมายงานให้ (เลือกได้หลายคน):</label>
+        @if (availableUsers != null)
+        {
+            @foreach (var user in availableUsers)
+            {
+                <div class="form-check">
+                    <input type="checkbox" 
+                           class="form-check-input"
+                           checked="@IsUserAssigned(user.Id)"
+                           @onchange="e => ToggleAssignment(user.Id, (bool)e.Value)" />
+                    <label class="form-check-label">@user.FirstName @user.LastName</label>
+                </div>
+            }
+        }
+    </div>
+
+
+    <button type="submit" class="btn btn-primary">บันทึกใบสั่งงาน</button>
+    <button type="button" class="btn btn-secondary" @onclick='() => NavManager.NavigateTo("/workorders")'>ยกเลิก</button>
+</EditForm>
+
+@code {
+    [Parameter] public int Id { get; set; }
+    private WorkOrderTracker.Shared.WorkOrder workOrder = new() { Status = "New" };
+    private List<WorkOrderTracker.Shared.User>? availableUsers;
+
+    // โหลดผู้ใช้ทั้งหมดเมื่อ Component ถูก Initialize
+    protected override async Task OnInitializedAsync()
+    {
+        availableUsers = await UserService.GetUsersAsync();
+        // ตรวจสอบให้แน่ใจว่า AssignedUsers ถูก Initialize แล้วสำหรับ Logic Checkbox
+        workOrder.AssignedUsers ??= new List<WorkOrderTracker.Shared.WorkOrderUser>();
+    }
+
+    // 1. โหลดข้อมูลเดิมเมื่ออยู่ในโหมด Edit
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Id != 0)
+        {
+            var existingOrder = await WorkOrderService.GetWorkOrderAsync(Id);
+            if (existingOrder != null)
+            {
+                workOrder = existingOrder;
+            }
+        }
+    }
+    
+    // 2. Logic สำหรับ Checkbox Assignment
+    private bool IsUserAssigned(int userId)
+    {
+        return workOrder.AssignedUsers.Any(wu => wu.UserId == userId);
+    }
+    
+    // 3. จัดการการเลือก Checkbox
+    private void ToggleAssignment(int userId, bool isChecked)
+    {
+        if (isChecked)
+        {
+            if (!IsUserAssigned(userId))
+            {
+                workOrder.AssignedUsers.Add(new WorkOrderTracker.Shared.WorkOrderUser { UserId = userId });
+            }
+        }
+        else
+        {
+            var assignmentToRemove = workOrder.AssignedUsers.FirstOrDefault(wu => wu.UserId == userId);
+            if (assignmentToRemove != null)
+            {
+                workOrder.AssignedUsers.Remove(assignmentToRemove);
+            }
+        }
+    }
+
+    // 4. จัดการการ Submit ฟอร์ม
+    private async Task HandleValidSubmit()
+    {
+        bool success;
+        if (Id == 0)
+        {
+            // C - Create Mode
+            success = await WorkOrderService.CreateWorkOrderAsync(workOrder);
+        }
+        else
+        {
+            // U - Update Mode
+            success = await WorkOrderService.UpdateWorkOrderAsync(workOrder);
+        }
+
+        if (success)
+        {
+            NavManager.NavigateTo("/workorders");
+        }
+        else
+        {
+            Console.WriteLine("Failed to save work order data.");
+        }
+    }
+}

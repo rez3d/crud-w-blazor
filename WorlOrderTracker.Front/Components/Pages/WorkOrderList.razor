@@ -1,0 +1,83 @@
+﻿@page "/workorders"
+@inject IWorkOrderService WorkOrderService
+@inject NavigationManager NavManager
+
+<h3>รายการใบสั่งงาน (Work Orders)</h3>
+
+<div class="mb-3">
+    <a href="/workorders/create" class="btn btn-success">ออกใบสั่งงานใหม่</a>
+</div>
+
+@if (workOrders == null)
+{
+    <p><em>กำลังโหลด...</em></p>
+}
+else if (workOrders.Count == 0)
+{
+    <p>ยังไม่มีใบสั่งงาน</p>
+}
+else
+{
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>หัวข้อ</th>
+                <th>สถานะ</th>
+                <th>ผู้สร้าง</th>
+                <th>ผู้ได้รับมอบหมาย</th>
+                <th>ดำเนินการ</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var order in workOrders)
+            {
+                <tr>
+                    <td>@order.Id</td>
+                    <td>@order.Title</td>
+                    <td>@order.Status</td>
+                    <td>@order.Creator?.FirstName @order.Creator?.LastName</td> <td>
+                        @if (order.AssignedUsers?.Any() == true)
+                        {
+                            @string.Join(", ", order.AssignedUsers.Select(wu => $"{wu.User?.FirstName} {wu.User?.LastName}"))
+                        }
+                        else
+                        {
+                            <span>-</span>
+                        }
+                    </td>
+                    <td>
+                        <button class="btn btn-sm btn-primary" @onclick='() => NavManager.NavigateTo("/workorders/edit/{order.Id}")'>แก้ไข</button>
+                        <button class="btn btn-sm btn-danger" @onclick="() => DeleteWorkOrder(order.Id)">ลบ</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<WorkOrderTracker.Shared.WorkOrder>? workOrders;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadWorkOrders();
+    }
+
+    private async Task LoadWorkOrders()
+    {
+        workOrders = await WorkOrderService.GetWorkOrdersAsync();
+    }
+
+    private async Task DeleteWorkOrder(int id)
+    {
+        if (await WorkOrderService.DeleteWorkOrderAsync(id))
+        {
+            await LoadWorkOrders();
+        }
+        else
+        {
+            Console.WriteLine($"Error deleting work order {id}");
+        }
+    }
+}

@@ -1,0 +1,77 @@
+﻿@page "/users"
+@using WorkOrderTracker.Front.Services 
+@inject IUserService UserService
+@inject NavigationManager NavManager
+
+<h3>รายการผู้ใช้งาน (Users)</h3>
+
+<div class="mb-3">
+    <a href="/users/create" class="btn btn-success">เพิ่มผู้ใช้งานใหม่</a>
+</div>
+
+@if (users == null)
+{
+    <p><em>กำลังโหลด...</em></p>
+}
+else if (users.Count == 0)
+{
+    <p>ไม่มีข้อมูลผู้ใช้งาน</p>
+}
+else
+{
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>ชื่อ</th>
+                <th>นามสกุล</th>
+                <th>อีเมล</th>
+                <th>ดำเนินการ</th> 
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var user in users)
+            {
+                <tr>
+                    <td>@user.Id</td>
+                    <td>@user.FirstName</td>
+                    <td>@user.LastName</td>
+                    <td>@user.Email</td>
+                    <td>
+                        
+                        <button class="btn btn-sm btn-primary" @onclick='() => NavManager.NavigateTo(string.Format("/users/edit/{0}", user.Id))'>แก้ไข</button>
+                        <button class="btn btn-sm btn-danger" @onclick="() => DeleteUser(user.Id)">ลบ</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    // แก้ไข Syntax CS1026: ลบ () ที่เกินมา
+    private List<WorkOrderTracker.Shared.User>? users; 
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadUsers();
+    }
+
+    private async Task LoadUsers()
+    {
+        users = await UserService.GetUsersAsync();
+    }
+    
+    // เมธอดสำหรับ Delete
+    private async Task DeleteUser(int id)
+    {
+        if (await UserService.DeleteUserAsync(id))
+        {
+            await LoadUsers();
+        }
+        else
+        {
+            Console.WriteLine($"Error deleting user {id}");
+        }
+    }
+}

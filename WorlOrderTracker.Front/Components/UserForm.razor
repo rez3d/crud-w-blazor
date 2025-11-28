@@ -1,0 +1,72 @@
+﻿@page "/users/create"
+@page "/users/edit/{Id:int}"
+@using WorkOrderTracker.Front.Services 
+@inject IUserService UserService
+@inject NavigationManager NavManager
+
+<h3>@(Id == 0 ? "สร้าง" : "แก้ไข") ผู้ใช้งาน</h3>
+
+<EditForm Model="@user" OnValidSubmit="HandleValidSubmit" FormName="UserEditForm">
+    <DataAnnotationsValidator />
+    <ValidationSummary />
+
+    <div class="mb-3">
+        <label>ชื่อ:</label>
+        <InputText @bind-Value="user.FirstName" class="form-control" />
+    </div>
+    <div class="mb-3">
+        <label>นามสกุล:</label>
+        <InputText @bind-Value="user.LastName" class="form-control" />
+    </div>
+    <div class="mb-3">
+        <label>อีเมล:</label>
+        <InputText @bind-Value="user.Email" class="form-control" />
+    </div>
+
+    <button type="submit" class="btn btn-primary">บันทึก</button>
+    <button type="button" class="btn btn-secondary" @onclick='() => NavManager.NavigateTo("/users")'>ยกเลิก</button>
+</EditForm>
+
+@code {
+    [Parameter] public int Id { get; set; } // แก้ไข Syntax CS1056/CS1026/CS0246
+    private WorkOrderTracker.Shared.User user = new();
+
+    // 1. โหลดข้อมูลเดิมเมื่ออยู่ในโหมด Edit
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Id != 0)
+        {
+            var existingUser = await UserService.GetUserAsync(Id);
+            if (existingUser != null)
+            {
+                user = existingUser;
+            }
+        }
+    }
+
+    // 2. จัดการการ Submit ฟอร์ม
+    private async Task HandleValidSubmit()
+    {
+        bool success;
+        if (Id == 0)
+        {
+            // C - Create Mode
+            success = await UserService.CreateUserAsync(user);
+        }
+        else
+        {
+            // U - Update Mode
+            success = await UserService.UpdateUserAsync(user);
+        }
+
+        if (success)
+        {
+            NavManager.NavigateTo("/users");
+        }
+        else
+        {
+            // จัดการ Error
+            Console.WriteLine("Failed to save user data.");
+        }
+    }
+}

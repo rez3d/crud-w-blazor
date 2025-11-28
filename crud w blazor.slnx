@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="blazor1/WorkOrderTracker.Front.csproj" />
+  <Project Path="WorkOrderTracker.Api/WorkOrderTracker.Api.csproj" />
+  <Project Path="WorkOrderTracker.Shared/WorkOrderTracker.Shared.csproj" />
+</Solution>
